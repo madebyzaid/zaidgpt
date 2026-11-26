@@ -1,1 +1,1 @@
-# zaid-gpt
+# ZaidGPT
