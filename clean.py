@@ -9,7 +9,7 @@ from collections import Counter
 RAW = os.path.expanduser("~/zaidgpt/data/raw")
 OUT = os.path.expanduser("~/zaidgpt/data/processed")
 INCLUDE_REQUESTS = True      # include message_requests/ threads
-MIN_MY_MSGS = 0              # later: skip threads with fewer of my messages
+MIN_MY_MSGS = 20             # v1: skip threads with fewer than 20 of my messages
 # Override if auto-detect picks the wrong name: {"instagram-myaccount": "Zaid"}
 ME_OVERRIDE = {}
 # ------------------------------------------
@@ -51,11 +51,15 @@ def threads(account_dir):
             yield kind, os.path.basename(d.rstrip("/")), d
 
 
+# Instagram labels deleted/unavailable users with this name; never treat it as me
+IGNORE_NAMES = {"Instagram User"}
+
+
 def detect_me(account_dir):
     """The account owner appears in the most threads."""
     c = Counter()
     for _, _, d in threads(account_dir):
-        c.update({m["sender"] for m in load_thread(d)})
+        c.update({m["sender"] for m in load_thread(d)} - IGNORE_NAMES)
     return c.most_common(1)[0][0] if c else None
 
 
