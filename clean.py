@@ -10,6 +10,14 @@ RAW = os.path.expanduser("~/zaidgpt/data/raw")
 OUT = os.path.expanduser("~/zaidgpt/data/processed")
 INCLUDE_REQUESTS = True      # include message_requests/ threads
 MIN_MY_MSGS = 20             # v1: skip threads with fewer than 20 of my messages
+# v1: alt-to-alt threads (both sides are my accounts) are dropped. Folder names:
+DROP_THREADS = {
+    "redacted_thread", "redacted_thread", "redacted_thread",
+    "redacted_thread", "redacted_thread",
+    "redacted_thread", "redacted_thread",
+    "redacted_thread", "redacted_thread",
+    "redacted_thread", "redacted_thread", "redacted_thread",
+}
 # Override if auto-detect picks the wrong name: {"instagram-myaccount": "Zaid"}
 ME_OVERRIDE = {}
 # ------------------------------------------
@@ -48,7 +56,10 @@ def threads(account_dir):
     kinds = ["inbox"] + (["message_requests"] if INCLUDE_REQUESTS else [])
     for kind in kinds:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
-            yield kind, os.path.basename(d.rstrip("/")), d
+            name = os.path.basename(d.rstrip("/"))
+            if name in DROP_THREADS:
+                continue
+            yield kind, name, d
 
 
 # Instagram labels deleted/unavailable users with this name; never treat it as me
