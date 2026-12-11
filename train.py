@@ -75,7 +75,7 @@ def main():
     args = TrainingArguments(
         output_dir=out_dir, num_train_epochs=epochs, learning_rate=learning_rate,
         per_device_train_batch_size=1, per_device_eval_batch_size=1, gradient_accumulation_steps=16,
-        lr_scheduler_type="cosine", warmup_ratio=0.03, optim="paged_adamw_8bit", bf16=True,
+        lr_scheduler_type="cosine", warmup_steps=0.03, optim="paged_adamw_8bit", bf16=True,
         gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False},
         logging_steps=10, eval_strategy="epoch", save_strategy="epoch", save_total_limit=2,
         report_to="none", remove_unused_columns=False)
