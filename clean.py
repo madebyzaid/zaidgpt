@@ -1,8 +1,7 @@
-"""clean.py - ZaidGPT data cleaning. Reads threads, fixes encoding, drops junk,
-merges turns, prints stats.
-Run from ~/zaidgpt:  python3 clean.py
-Raw data is never modified. Output goes to data/processed/.
-"""
+# clean.py - ZaidGPT data cleaning. Reads threads, fixes encoding, drops junk,
+# merges turns, prints stats.
+# Run from ~/zaidgpt:  python3 clean.py
+# Raw data is never modified. Output goes to data/processed/.
 import csv, json, glob, os, re
 from collections import Counter
 
@@ -29,8 +28,8 @@ system_re = re.compile(
 url_re = re.compile(r"(https?://|www\.)\S+")
 
 
+# Return (text, None), or (None, reason) if the message is junk.
 def clean_text(m):
-    """Return (text, None), or (None, reason) if the message is junk."""
     text = m["text"]
     if m["is_share"]:
         return None, "share"
@@ -44,8 +43,8 @@ def clean_text(m):
     return text, None
 
 
+# Join consecutive messages by one sender into a single turn.
 def merge_turns(msgs):
-    """Join consecutive messages by one sender into a single turn."""
     turns = []
     for m in msgs:
         last = turns[-1] if turns else None
@@ -58,8 +57,8 @@ def merge_turns(msgs):
     return turns
 
 
+# Instagram stores UTF-8 as Latin-1 mojibake; undo it once.
 def fix(s):
-    """Instagram stores UTF-8 as Latin-1 mojibake; undo it once."""
     if not isinstance(s, str):
         return s
     try:
@@ -68,8 +67,8 @@ def fix(s):
         return s  # already fine
 
 
+# Return all messages of a thread, oldest first, with fixed text.
 def load_thread(thread_dir):
-    """Return all messages of a thread, oldest first, with fixed text."""
     msgs = []
     for f in glob.glob(os.path.join(thread_dir, "message_*.json")):
         with open(f, encoding="utf-8") as fh:
@@ -85,8 +84,8 @@ def load_thread(thread_dir):
     return msgs
 
 
+# Yield (kind, thread_name, path) for each thread in an account export.
 def threads(account_dir):
-    """Yield (kind, thread_name, path) for each thread in an account export."""
     base = os.path.join(account_dir, "your_instagram_activity", "messages")
     for kind in ["inbox", "message_requests"]:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
@@ -100,8 +99,8 @@ def threads(account_dir):
 ignored_names = {"Instagram User"}
 
 
+# The account owner appears in the most threads.
 def detect_me(account_dir):
-    """The account owner appears in the most threads."""
     counts = Counter()
     for _, _, d in threads(account_dir):
         counts.update({m["sender"] for m in load_thread(d)} - ignored_names)
