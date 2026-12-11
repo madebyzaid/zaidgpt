@@ -16,7 +16,7 @@ useless_threads = {
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread", "redacted_thread",
 }
-# Group chats (more than 2 participants) are dropped; their names are collected here.
+# Group chats (more than 2 people) are dropped; their names are collected here.
 skipped_groups = set()
 
 # Text Instagram writes by itself (not typed by anyone)
@@ -105,10 +105,16 @@ def load_thread(thread_dir):
     return msgs
 
 
-# A thread with more than 2 participants is a group chat.
+# A thread is a group chat if it has more than 2 participants OR more than 2 different
+# senders (members who left are missing from participants but still have messages).
 def is_group_chat(thread_dir):
-    with open(os.path.join(thread_dir, "message_1.json"), encoding="utf-8") as fh:
-        return len(json.load(fh).get("participants", [])) > 2
+    people = set()
+    for f in glob.glob(os.path.join(thread_dir, "message_*.json")):
+        with open(f, encoding="utf-8") as fh:
+            data = json.load(fh)
+        people |= {p.get("name") for p in data.get("participants", [])}
+        people |= {m.get("sender_name") for m in data.get("messages", [])}
+    return len(people) > 2
 
 
 # Yield (kind, thread_name, path) for each thread in an account export.
