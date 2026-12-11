@@ -52,8 +52,8 @@ def merge_turns(msgs):
     turns = []
     for m in msgs:
         last = turns[-1] if turns else None
+        # 300000 ms = 5 minutes; same sender within this gap = one turn
         if last and last["sender"] == m["sender"] and m["ts"] - last["end"] <= 300000:
-        # 300000ms = 5 minutes; same sender within this gap = one turn
             last["text"] += "\n" + m["text"]
             last["end"] = m["ts"]
         else:
