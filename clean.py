@@ -47,7 +47,8 @@ def write_readable(convs):
         with open(os.path.join(readable_dir, file_name), "w", encoding="utf-8") as fh:
             for t in c["turns"]:
                 when = time.strftime("%Y-%m-%d %H:%M", time.localtime(t["ts"] / 1000))
-                fh.write(f"[{when}] {t['sender']}: {t['text']}\n")
+                who = "Me" if t["me"] else "Them"
+                fh.write(f"[{when}] {who}: {t['text']}\n")
 
 
 # Return (text, None), or (None, reason) if the message is junk.
