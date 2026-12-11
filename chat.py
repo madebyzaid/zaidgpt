@@ -1,3 +1,8 @@
+import os, warnings
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
+os.environ["TRITON_DEFAULT_FP_FUSION"] = "1"
+warnings.filterwarnings("ignore")
 # chat.py - talk to ZaidGPT (Qwen3-1.7B + the LoRA adapter from train.py), in the terminal.
 # Run from ~/zaidgpt with the venv active:  python3 chat.py
 # You are the "user" (the other person); the model answers as Zaid. Commands: /reset, /quit
@@ -31,10 +36,11 @@ def build_prompt(history):
 
 
 history = []
+os.system("clear")
 print("ZaidGPT ready. You talk as the other person. /reset clears, /quit exits.")
 while True:
     try:
-        msg = input("\nyou: ").strip()
+        msg = input("\nyou: ").strip().encode("utf-8", "ignore").decode("utf-8")
     except (EOFError, KeyboardInterrupt):
         break
     if msg == "/quit":
@@ -46,11 +52,15 @@ while True:
     if not msg:
         continue
     history.append(("user", msg))
-    inputs = tokenizer(build_prompt(history), return_tensors="pt", add_special_tokens=False).to(model.device)
-    with torch.no_grad():
-        out = model.generate(**inputs, max_new_tokens=80, do_sample=True, temperature=0.8,
+    inputs = tokenizer(build_prompt(history[-8:]), return_tensors="pt", add_special_tokens=False).to(model.device)
+    prev = history[-2][1] if len(history) > 1 else ""
+    for _ in range(4):
+      with torch.no_grad():
+        out = model.generate(**inputs, max_new_tokens=80, do_sample=True, temperature=0.6,
                              top_p=0.9, repetition_penalty=1.1,
                              eos_token_id=tokenizer.convert_tokens_to_ids("<|im_end|>"))
-    reply = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+      reply = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+      if reply != prev:
+        break
     history.append(("assistant", reply))
     print(f"zaid: {reply}")
