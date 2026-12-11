@@ -26,7 +26,8 @@ system_re = re.compile(
     r"(started|ended) an? (video|audio) (chat|call)|^(Video chat|Audio call) ended|"
     r"missed (a|an|your) (video |audio )?(chat|call)|changed the (theme|group)|"
     r"(set|cleared) .{0,20}nickname|mentioned you in (their|a) story|"
-    r"shared (a|an) .{0,30}story)", re.IGNORECASE)
+    r"shared (a|an) .{0,30}story|"
+    r"wasn.t notified about this message because they.re in quiet mode)", re.IGNORECASE)
 url_re = re.compile(r"(https?://|www\.)\S+")
 
 
