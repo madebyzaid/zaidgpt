@@ -9,7 +9,6 @@ from collections import Counter
 # ---------------- SETTINGS ----------------
 RAW = os.path.expanduser("~/zaidgpt/data/raw")
 OUT = os.path.expanduser("~/zaidgpt/data/processed")
-INCLUDE_REQUESTS = True      # include message_requests/ threads
 MERGE_GAP_MIN = 5            # same sender within this gap = one turn
 MIN_MY_MSGS = 20             # v1: skip threads with fewer than 20 of my messages
 # v1: alt-to-alt threads (both sides are my accounts) are dropped. Folder names:
@@ -93,8 +92,7 @@ def load_thread(thread_dir):
 def threads(account_dir):
     """Yield (kind, thread_name, path) for each thread in an account export."""
     base = os.path.join(account_dir, "your_instagram_activity", "messages")
-    kinds = ["inbox"] + (["message_requests"] if INCLUDE_REQUESTS else [])
-    for kind in kinds:
+    for kind in ["inbox", "message_requests"]:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
             name = os.path.basename(d.rstrip("/"))
             if name in DROP_THREADS:
