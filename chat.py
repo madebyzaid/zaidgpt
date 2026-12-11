@@ -1,0 +1,56 @@
+# chat.py - talk to ZaidGPT (Qwen3-1.7B + the LoRA adapter from train.py), in the terminal.
+# Run from ~/zaidgpt with the venv active:  python3 chat.py
+# You are the "user" (the other person); the model answers as Zaid. Commands: /reset, /quit
+import os, torch
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import PeftModel
+
+model_name = "Qwen/Qwen3-1.7B"
+adapter_dir = os.path.expanduser("~/zaidgpt/out/zaidgpt-lora")
+system_prompt = "You are ZaidGPT."          # same as in training
+assistant_start = "<|im_start|>assistant\n<think>\n\n</think>\n\n"   # same as train.py
+
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+base = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    quantization_config=BitsAndBytesConfig(
+        load_in_4bit=True, bnb_4bit_quant_type="nf4",
+        bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True),
+    device_map={"": 0})
+model = PeftModel.from_pretrained(base, adapter_dir).eval()
+
+
+def build_prompt(history):
+    text = f"<|im_start|>system\n{system_prompt}<|im_end|>\n"
+    for role, content in history:
+        if role == "assistant":
+            text += assistant_start + content + "<|im_end|>\n"
+        else:
+            text += f"<|im_start|>user\n{content}<|im_end|>\n"
+    return text + assistant_start
+
+
+history = []
+print("ZaidGPT ready. You talk as the other person. /reset clears, /quit exits.")
+while True:
+    try:
+        msg = input("\nyou: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        break
+    if msg == "/quit":
+        break
+    if msg == "/reset":
+        history = []
+        print("(cleared)")
+        continue
+    if not msg:
+        continue
+    history.append(("user", msg))
+    inputs = tokenizer(build_prompt(history), return_tensors="pt", add_special_tokens=False).to(model.device)
+    with torch.no_grad():
+        out = model.generate(**inputs, max_new_tokens=80, do_sample=True, temperature=0.8,
+                             top_p=0.9, repetition_penalty=1.1,
+                             eos_token_id=tokenizer.convert_tokens_to_ids("<|im_end|>"))
+    reply = tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+    history.append(("assistant", reply))
+    print(f"zaid: {reply}")
