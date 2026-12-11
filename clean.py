@@ -2,7 +2,7 @@
 # merges turns, prints stats.
 # Run from ~/zaidgpt:  python3 clean.py
 # Raw data is never modified. Output goes to data/processed/.
-import csv, json, glob, os, re
+import csv, json, glob, os, re, time
 from collections import Counter
 
 # ---------------- SETTINGS ----------------
@@ -28,6 +28,25 @@ system_re = re.compile(
     r"(set|cleared) .{0,20}nickname|mentioned you in (their|a) story|"
     r"shared (a|an) .{0,30}story)", re.IGNORECASE)
 url_re = re.compile(r"(https?://|www\.)\S+")
+
+
+# Write one readable .txt per thread (for reading by hand, not for training).
+# The folder is wiped and rebuilt on every run.
+def write_readable(convs):
+    readable_dir = os.path.join(out_dir, "readable")
+    os.makedirs(readable_dir, exist_ok=True)
+    for old in glob.glob(os.path.join(readable_dir, "*.txt")):
+        os.remove(old)
+    for c in convs:
+        acc, kind, name = c["thread"].split("/")
+        short_name = name.rsplit("_", 1)[0] if "_" in name else name
+        file_name = f"{acc.replace('instagram-', '')}_{short_name}.txt"
+        if os.path.exists(os.path.join(readable_dir, file_name)):  # same name twice in one account
+            file_name = f"{acc.replace('instagram-', '')}_{name}.txt"
+        with open(os.path.join(readable_dir, file_name), "w", encoding="utf-8") as fh:
+            for t in c["turns"]:
+                when = time.strftime("%Y-%m-%d %H:%M", time.localtime(t["ts"] / 1000))
+                fh.write(f"[{when}] {t['sender']}: {t['text']}\n")
 
 
 # Return (text, None), or (None, reason) if the message is junk.
@@ -139,6 +158,8 @@ def main():
     with open(os.path.join(out_dir, "turns.jsonl"), "w", encoding="utf-8") as fh:
         for c in convs:
             fh.write(json.dumps(c, ensure_ascii=False) + "\n")
+
+    write_readable(convs)
 
     stat_rows.sort(key=lambda r: -r[4])
     with open(os.path.join(out_dir, "thread_stats.csv"), "w", newline="", encoding="utf-8") as fh:
