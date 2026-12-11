@@ -9,7 +9,8 @@ from collections import Counter
 # ---------------- SETTINGS ----------------
 raw_dir = os.path.expanduser("~/zaidgpt/data/raw")
 out_dir = os.path.expanduser("~/zaidgpt/data/processed")
-merge_gap_min = 5            # same sender within this gap = one turn
+# All times in this program are in milliseconds.
+merge_gap = 300000           # 5 minutes; same sender within this gap = one turn
 min_my_msgs = 20             # v1: skip threads with fewer than 20 of my messages
 # v1: alt-to-alt threads (both sides are my accounts) are dropped. Folder names:
 useless_threads = {
@@ -54,7 +55,7 @@ def merge_turns(msgs):
     turns = []
     for m in msgs:
         last = turns[-1] if turns else None
-        if last and last["sender"] == m["sender"] and m["ts"] - last["end"] <= merge_gap_min * 60000:
+        if last and last["sender"] == m["sender"] and m["ts"] - last["end"] <= merge_gap:
             last["text"] += "\n" + m["text"]
             last["end"] = m["ts"]
         else:
