@@ -113,7 +113,7 @@ def main():
     stat_rows, convs, dropped = [], [], Counter()
     for acc in sorted(glob.glob(os.path.join(raw_dir, "instagram-*/"))):
         acc_name = os.path.basename(acc.rstrip("/")).rsplit("-", 4)[0]  # e.g. instagram-myaccount
-        me = me_override.get(acc_name) or detect_me(acc)
+        me = detect_me(acc)
         print(f"{acc_name}: me = {me!r}")
         for kind, name, d in threads(acc):
             msgs = load_thread(d)
