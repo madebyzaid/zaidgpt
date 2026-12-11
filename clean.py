@@ -16,6 +16,8 @@ useless_threads = {
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread", "redacted_thread",
 }
+# Group chats (several speakers) are dropped: thread folder names start with these.
+group_chat_prefixes = ("dtucse30_", "lowkeycsea4_", "thedeepdark_")
 
 # Text Instagram writes by itself (not typed by anyone)
 system_re = re.compile(
@@ -90,7 +92,7 @@ def threads(account_dir):
     for kind in ["inbox", "message_requests"]:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
             name = os.path.basename(d.rstrip("/"))
-            if name in useless_threads:
+            if name in useless_threads or name.startswith(group_chat_prefixes):
                 continue
             yield kind, name, d
 
