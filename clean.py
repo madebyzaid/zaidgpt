@@ -16,8 +16,8 @@ useless_threads = {
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread", "redacted_thread",
 }
-# Group chats (several speakers) are dropped: thread folder names start with these.
-group_chat_prefixes = ("dtucse30_", "lowkeycsea4_", "thedeepdark_")
+# Group chats (more than 2 participants) are dropped; their names are collected here.
+skipped_groups = set()
 
 # Text Instagram writes by itself (not typed by anyone)
 system_re = re.compile(
@@ -105,13 +105,22 @@ def load_thread(thread_dir):
     return msgs
 
 
+# A thread with more than 2 participants is a group chat.
+def is_group_chat(thread_dir):
+    with open(os.path.join(thread_dir, "message_1.json"), encoding="utf-8") as fh:
+        return len(json.load(fh).get("participants", [])) > 2
+
+
 # Yield (kind, thread_name, path) for each thread in an account export.
 def threads(account_dir):
     base = os.path.join(account_dir, "your_instagram_activity", "messages")
     for kind in ["inbox", "message_requests"]:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
             name = os.path.basename(d.rstrip("/"))
-            if name in useless_threads or name.startswith(group_chat_prefixes):
+            if name in useless_threads:
+                continue
+            if is_group_chat(d):
+                skipped_groups.add(name)
                 continue
             yield kind, name, d
 
@@ -169,6 +178,7 @@ def main():
 
     total = sum(r[4] for r in stat_rows)
     print(f"\n{len(stat_rows)} threads, {total} of my text messages in {sum(r[5] for r in stat_rows)} turns (Instagram only)")
+    print(f"group chats dropped: {len(skipped_groups)}: {sorted(skipped_groups)}")
     print(f"dropped from kept threads: {dict(dropped)}")
     print("top 10 threads by my messages:")
     for r in stat_rows[:10]:
