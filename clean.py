@@ -17,9 +17,6 @@ useless_threads = {
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread", "redacted_thread",
 }
-# Override if auto-detect picks the wrong name: {"instagram-myaccount": "Zaid"}
-me_override = {}
-# ------------------------------------------
 
 # Text Instagram writes by itself (not typed by anyone)
 system_re = re.compile(
