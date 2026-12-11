@@ -7,12 +7,12 @@ import csv, json, glob, os, re
 from collections import Counter
 
 # ---------------- SETTINGS ----------------
-raw = os.path.expanduser("~/zaidgpt/data/raw")
-out = os.path.expanduser("~/zaidgpt/data/processed")
+raw_dir = os.path.expanduser("~/zaidgpt/data/raw")
+out_dir = os.path.expanduser("~/zaidgpt/data/processed")
 merge_gap_min = 5            # same sender within this gap = one turn
 min_my_msgs = 20             # v1: skip threads with fewer than 20 of my messages
 # v1: alt-to-alt threads (both sides are my accounts) are dropped. Folder names:
-drop_threads = {
+useless_threads = {
     "redacted_thread", "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread",
@@ -95,67 +95,67 @@ def threads(account_dir):
     for kind in ["inbox", "message_requests"]:
         for d in sorted(glob.glob(os.path.join(base, kind, "*/"))):
             name = os.path.basename(d.rstrip("/"))
-            if name in drop_threads:
+            if name in useless_threads:
                 continue
             yield kind, name, d
 
 
 # Instagram labels deleted/unavailable users with this name; never treat it as me
-ignore_names = {"Instagram User"}
+ignored_names = {"Instagram User"}
 
 
 def detect_me(account_dir):
     """The account owner appears in the most threads."""
-    c = Counter()
+    counts = Counter()
     for _, _, d in threads(account_dir):
-        c.update({m["sender"] for m in load_thread(d)} - ignore_names)
-    return c.most_common(1)[0][0] if c else None
+        counts.update({m["sender"] for m in load_thread(d)} - ignored_names)
+    return counts.most_common(1)[0][0] if counts else None
 
 
 def main():
-    os.makedirs(out, exist_ok=True)
-    rows, convs, dropped = [], [], Counter()
-    for acc in sorted(glob.glob(os.path.join(raw, "instagram-*/"))):
+    os.makedirs(out_dir, exist_ok=True)
+    stat_rows, convs, dropped = [], [], Counter()
+    for acc in sorted(glob.glob(os.path.join(raw_dir, "instagram-*/"))):
         acc_name = os.path.basename(acc.rstrip("/")).rsplit("-", 4)[0]  # e.g. instagram-myaccount
         me = me_override.get(acc_name) or detect_me(acc)
         print(f"{acc_name}: me = {me!r}")
         for kind, name, d in threads(acc):
             msgs = load_thread(d)
-            kept, why = [], Counter()
+            kept, drop_reasons = [], Counter()
             for m in msgs:
                 text, reason = clean_text(m)
                 if reason:
-                    why[reason] += 1
+                    drop_reasons[reason] += 1
                 else:
                     kept.append({**m, "text": text})
-            mine = sum(m["sender"] == me for m in kept)
-            if mine < min_my_msgs:
+            my_msgs = sum(m["sender"] == me for m in kept)
+            if my_msgs < min_my_msgs:
                 continue
-            dropped += why
+            dropped += drop_reasons
             turns = merge_turns(kept)
             my_turns = sum(t["sender"] == me for t in turns)
-            rows.append([acc_name, kind, name, len(msgs), mine, my_turns])
+            stat_rows.append([acc_name, kind, name, len(msgs), my_msgs, my_turns])
             convs.append({"thread": f"{acc_name}/{kind}/{name}", "turns": [
                 {"me": t["sender"] == me, "sender": t["sender"], "ts": t["ts"],
                  "end": t["end"], "text": t["text"]} for t in turns]})
 
-    with open(os.path.join(out, "turns.jsonl"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(out_dir, "turns.jsonl"), "w", encoding="utf-8") as fh:
         for c in convs:
             fh.write(json.dumps(c, ensure_ascii=False) + "\n")
 
-    rows.sort(key=lambda r: -r[4])
-    with open(os.path.join(out, "thread_stats.csv"), "w", newline="", encoding="utf-8") as fh:
+    stat_rows.sort(key=lambda r: -r[4])
+    with open(os.path.join(out_dir, "thread_stats.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["account", "kind", "thread", "total_msgs", "my_text_msgs", "my_turns"])
-        w.writerows(rows)
+        w.writerows(stat_rows)
 
-    tot = sum(r[4] for r in rows)
-    print(f"\n{len(rows)} threads, {tot} of my text messages in {sum(r[5] for r in rows)} turns (Instagram only)")
+    total = sum(r[4] for r in stat_rows)
+    print(f"\n{len(stat_rows)} threads, {total} of my text messages in {sum(r[5] for r in stat_rows)} turns (Instagram only)")
     print(f"dropped from kept threads: {dict(dropped)}")
     print("top 10 threads by my messages:")
-    for r in rows[:10]:
+    for r in stat_rows[:10]:
         print(f"  {r[4]:6d}  {r[0]}/{r[1]}/{r[2]}")
-    print(f"\nFull list: {out}/thread_stats.csv")
+    print(f"\nFull list: {out_dir}/thread_stats.csv")
 
 
 if __name__ == "__main__":
