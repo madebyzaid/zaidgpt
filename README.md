@@ -17,7 +17,7 @@ The chats, datasets and model weights are private and not in this repo.
 
 | Version | Base | Data | Result |
 |---|---|---|---|
-| v1 | Qwen3-1.7B | First dataset | Repeats itself |
+| v1 | Qwen3-1.7B | Instagram chats | Repeats itself |
 | v2 | Qwen3-1.7B | Instagram + Telegram | Still repeats itself |
 | v3 | Qwen3-4B | Same as v2 | Longer, more coherent, no repetition |
 
