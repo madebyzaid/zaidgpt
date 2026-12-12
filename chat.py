@@ -4,14 +4,16 @@ os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 os.environ["TRITON_DEFAULT_FP_FUSION"] = "1"
 warnings.filterwarnings("ignore")
 # chat.py - talk to ZaidGPT (Qwen3-1.7B + the LoRA adapter from train.py), in the terminal.
-# Run from ~/zaidgpt with the venv active:  python3 chat.py
+# Run from ~/zaidgpt with the venv active:  python3 chat.py [name]   (name = v1, v2, ...; default v1)
 # You are the "user" (the other person); the model answers as Zaid. Commands: /reset, /quit
-import os, torch
+import os, sys, torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 from peft import PeftModel
 
 model_name = "Qwen/Qwen3-1.7B"
-adapter_dir = os.path.expanduser("~/zaidgpt/out/zaidgpt-lora")
+# v1 is the first adapter (folder zaidgpt-lora); later runs are zaidgpt-lora-<name> (see train.py)
+run_name = sys.argv[1] if len(sys.argv) > 1 else "v1"
+adapter_dir = os.path.expanduser("~/zaidgpt/out/zaidgpt-lora" + ("" if run_name == "v1" else "-" + run_name))
 system_prompt = "You are ZaidGPT."          # same as in training
 assistant_start = "<|im_start|>assistant\n<think>\n\n</think>\n\n"   # same as train.py
 
