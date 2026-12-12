@@ -1,6 +1,6 @@
 # train.py - ZaidGPT: LoRA fine-tune of Qwen3-4B (v1, v2 used 1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
 # Only my messages (the assistant turns) are learned; system/user text is context only.
-# Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v3
+# Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v4
 # The adapter is saved to ~/zaidgpt/out/zaidgpt-lora-<name>; an existing folder is never overwritten.
 import json, os, sys, torch
 from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig,
@@ -31,7 +31,7 @@ def build_example(messages, tokenizer):
     for m in messages:
         if m["role"] == "assistant":
             add(assistant_start, False)
-            add(m["content"] + "<|im_end|>", True)   # my words + the end token
+            add(m["content"] + "<|im_end|>", m.get("learn", True))   # my words + the end token
             add("\n", False)
         else:
             add(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n", False)

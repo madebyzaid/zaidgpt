@@ -54,18 +54,45 @@ def write_readable(convs):
 
 
 # Return (text, None), or (None, reason) if the message is junk.
+# Reels, photos etc. become a tag like [reel], so the reply after one still has its context.
 def clean_text(m):
-    text = m["text"]
     if m["is_share"]:
-        return None, "share"
-    if not text:
-        return None, "media/empty"
-    if system_re.search(text.strip()):
-        return None, "system/reaction"
+        return m["share_tag"], None
+    text, media = (m["text"] or "").strip(), m["media"]
+    if system_re.search(text):
+        return (media, None) if media else (None, "system/reaction")
+    had_url = bool(url_re.search(text))
     text = url_re.sub("", text).strip()
-    if not text:
-        return None, "link only"
-    return text, None
+    if media:
+        return (media + "\n" + text).strip(), None
+    if text:
+        return text, None
+    return ("[link]", None) if had_url else (None, "empty")
+
+
+# The tag for an Instagram message's media, or None.
+def instagram_media(m):
+    for key, tag in [("photos", "[photo]"), ("videos", "[video]"), ("audio_files", "[voice]"),
+                     ("sticker", "[sticker]"), ("gifs", "[gif]")]:
+        if key in m:
+            return tag
+    return None
+
+
+# The tag for a Telegram message's media, or None.
+def telegram_media(m):
+    if "photo" in m:
+        return "[photo]"
+    return {"sticker": "[sticker]", "voice_message": "[voice]", "video_message": "[video]",
+            "video_file": "[video]", "animation": "[gif]"}.get(m.get("media_type"))
+
+
+tag_re = re.compile(r"^\[(reel|forwarded|photo|video|voice|sticker|gif|link)\]$")
+
+
+# True if a message is only tags, with no typed words.
+def tags_only(text):
+    return all(tag_re.match(line) for line in text.split("\n"))
 
 
 # Join consecutive messages by one sender into a single turn.
@@ -104,6 +131,8 @@ def load_thread(thread_dir):
                 "ts": m.get("timestamp_ms", 0),
                 "text": fix(m.get("content")),
                 "is_share": "share" in m,
+                "share_tag": "[reel]",
+                "media": instagram_media(m),
             })
     msgs.sort(key=lambda m: m["ts"])
     return msgs
@@ -171,6 +200,8 @@ def telegram_chats():
             "ts": int(m.get("date_unixtime", 0)) * 1000,
             "text": telegram_text(m),
             "is_share": "forwarded_from" in m,     # forwarded = not my words
+            "share_tag": "[forwarded]",
+            "media": telegram_media(m),
         } for m in data.get("messages", []) if m.get("type") == "message"]
         msgs.sort(key=lambda m: m["ts"])
         yield name, msgs
@@ -188,7 +219,7 @@ def main():
                 drop_reasons[reason] += 1
             else:
                 kept.append({**m, "text": text})
-        my_msgs = sum(m["sender"] == me for m in kept)
+        my_msgs = sum(m["sender"] == me and not tags_only(m["text"]) for m in kept)
         if my_msgs < 20:  # skip threads with fewer than 20 of my messages
             return
         dropped.update(drop_reasons)
