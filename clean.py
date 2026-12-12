@@ -1,5 +1,5 @@
-# clean.py - ZaidGPT data cleaning. Reads threads, fixes encoding, drops junk,
-# merges turns, prints stats.
+# clean.py - ZaidGPT data cleaning. Reads Instagram and Telegram threads, fixes encoding,
+# drops junk, merges turns, prints stats.
 # Run from ~/zaidgpt:  python3 clean.py
 # Raw data is never modified. Output goes to data/processed/.
 import csv, json, glob, os, re, time
@@ -16,6 +16,8 @@ useless_threads = {
     "redacted_thread", "redacted_thread",
     "redacted_thread", "redacted_thread", "redacted_thread",
 }
+# My name in the Telegram export (the "from" field of my messages).
+telegram_me = "telegram_name"
 # Group chats (more than 2 people) are dropped; their names are collected here.
 skipped_groups = set()
 
@@ -145,32 +147,68 @@ def detect_me(account_dir):
     return counts.most_common(1)[0][0] if counts else None
 
 
+# Telegram "text" is a string, or a list mixing strings and {"text": ...} pieces (links, bold).
+def telegram_text(m):
+    t = m.get("text", "")
+    if isinstance(t, list):
+        t = "".join(p if isinstance(p, str) else p.get("text", "") for p in t)
+    return t
+
+
+# Yield (thread_name, messages) for each personal chat in a Telegram export.
+# Group chats and anything that is not a personal chat are skipped.
+def telegram_chats():
+    for f in sorted(glob.glob(os.path.join(raw_dir, "ChatExport_*", "result.json"))):
+        with open(f, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if data.get("type") != "personal_chat":
+            skipped_groups.add(str(data.get("name")))
+            continue
+        # hyphens, not underscores: write_readable cuts a name at its last underscore
+        name = re.sub(r"[^a-z0-9]+", "-", str(data.get("name", "")).lower()).strip("-") or str(data.get("id"))
+        msgs = [{
+            "sender": m.get("from", ""),
+            "ts": int(m.get("date_unixtime", 0)) * 1000,
+            "text": telegram_text(m),
+            "is_share": "forwarded_from" in m,     # forwarded = not my words
+        } for m in data.get("messages", []) if m.get("type") == "message"]
+        msgs.sort(key=lambda m: m["ts"])
+        yield name, msgs
+
+
 def main():
     os.makedirs(out_dir, exist_ok=True)
     stat_rows, convs, dropped = [], [], Counter()
+    # Clean one thread, merge its turns and add it to the output lists.
+    def process(acc_name, kind, name, msgs, me):
+        kept, drop_reasons = [], Counter()
+        for m in msgs:
+            text, reason = clean_text(m)
+            if reason:
+                drop_reasons[reason] += 1
+            else:
+                kept.append({**m, "text": text})
+        my_msgs = sum(m["sender"] == me for m in kept)
+        if my_msgs < 20:  # skip threads with fewer than 20 of my messages
+            return
+        dropped.update(drop_reasons)
+        turns = merge_turns(kept)
+        my_turns = sum(t["sender"] == me for t in turns)
+        stat_rows.append([acc_name, kind, name, len(msgs), my_msgs, my_turns])
+        convs.append({"thread": f"{acc_name}/{kind}/{name}", "turns": [
+            {"me": t["sender"] == me, "sender": t["sender"], "ts": t["ts"],
+             "end": t["end"], "text": t["text"]} for t in turns]})
+
     for acc in sorted(glob.glob(os.path.join(raw_dir, "instagram-*/"))):
         acc_name = os.path.basename(acc.rstrip("/")).rsplit("-", 4)[0]  # e.g. instagram-myaccount
         me = detect_me(acc)
         print(f"{acc_name}: me = {me!r}")
         for kind, name, d in threads(acc):
-            msgs = load_thread(d)
-            kept, drop_reasons = [], Counter()
-            for m in msgs:
-                text, reason = clean_text(m)
-                if reason:
-                    drop_reasons[reason] += 1
-                else:
-                    kept.append({**m, "text": text})
-            my_msgs = sum(m["sender"] == me for m in kept)
-            if my_msgs < 20: # skip threads with fewer than 20 of my messages
-                continue
-            dropped += drop_reasons
-            turns = merge_turns(kept)
-            my_turns = sum(t["sender"] == me for t in turns)
-            stat_rows.append([acc_name, kind, name, len(msgs), my_msgs, my_turns])
-            convs.append({"thread": f"{acc_name}/{kind}/{name}", "turns": [
-                {"me": t["sender"] == me, "sender": t["sender"], "ts": t["ts"],
-                 "end": t["end"], "text": t["text"]} for t in turns]})
+            process(acc_name, kind, name, load_thread(d), me)
+
+    for name, msgs in telegram_chats():
+        print(f"telegram: me = {telegram_me!r}")
+        process("telegram", "personal", name, msgs, telegram_me)
 
     with open(os.path.join(out_dir, "turns.jsonl"), "w", encoding="utf-8") as fh:
         for c in convs:
@@ -185,7 +223,7 @@ def main():
         w.writerows(stat_rows)
 
     total = sum(r[4] for r in stat_rows)
-    print(f"\n{len(stat_rows)} threads, {total} of my text messages in {sum(r[5] for r in stat_rows)} turns (Instagram only)")
+    print(f"\n{len(stat_rows)} threads, {total} of my text messages in {sum(r[5] for r in stat_rows)} turns (Instagram + Telegram)")
     print(f"group chats dropped: {len(skipped_groups)}: {sorted(skipped_groups)}")
     print(f"dropped from kept threads: {dict(dropped)}")
     print("top 10 threads by my messages:")
