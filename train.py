@@ -1,17 +1,17 @@
-# train.py - ZaidGPT: LoRA fine-tune of Qwen3-1.7B on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
+# train.py - ZaidGPT: LoRA fine-tune of Qwen3-4B (v1, v2 used 1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
 # Only my messages (the assistant turns) are learned; system/user text is context only.
-# Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v2
+# Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v3
 # The adapter is saved to ~/zaidgpt/out/zaidgpt-lora-<name>; an existing folder is never overwritten.
 import json, os, sys, torch
 from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig,
                           Trainer, TrainingArguments)
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 
-model_name = "Qwen/Qwen3-1.7B"
+model_name = None   # set in main() from the run name
 train_file = os.path.expanduser("~/zaidgpt/data/processed/train.jsonl")
 val_file = os.path.expanduser("~/zaidgpt/data/processed/val.jsonl")
 out_dir = None   # set in main() from the run name
-max_len = 1024          # tokens per example; longer examples are cut at the end
+max_len = 512           # tokens per example; longer examples are cut at the end
 epochs = 2
 learning_rate = 2e-4
 
@@ -56,9 +56,10 @@ def collate(batch, pad_id):
 
 
 def main():
-    global out_dir
+    global out_dir, model_name
     if len(sys.argv) != 2:
-        sys.exit("Give the run a name, e.g.: python3 train.py v2")
+        sys.exit("Give the run a name, e.g.: python3 train.py v3")
+    model_name = "Qwen/Qwen3-1.7B" if sys.argv[1] in ("v1", "v2") else "Qwen/Qwen3-4B"
     out_dir = os.path.expanduser(f"~/zaidgpt/out/zaidgpt-lora-{sys.argv[1]}")
     if os.path.exists(out_dir):
         sys.exit(f"{out_dir} already exists; pick another name so nothing is overwritten")
