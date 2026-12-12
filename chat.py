@@ -54,7 +54,7 @@ while True:
     if not msg:
         continue
     history.append(("user", msg))
-    inputs = tokenizer(build_prompt(history[-7:]), return_tensors="pt", add_special_tokens=False).to(model.device)
+    inputs = tokenizer(build_prompt(history[-8:]), return_tensors="pt", add_special_tokens=False).to(model.device)
     prev = history[-2][1] if len(history) > 1 else ""
     for _ in range(4):
       with torch.no_grad():
