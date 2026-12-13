@@ -3,6 +3,7 @@
 # Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v3
 # The adapter is saved to ~/zaidgpt/out/zaidgpt-lora-<name>; an existing folder is never overwritten.
 import json, os, sys, torch
+from huggingface_hub import snapshot_download
 from transformers import (AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig,
                           Trainer, TrainingArguments)
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
@@ -93,6 +94,8 @@ def main():
     out_dir = os.path.expanduser(f"~/zaidgpt/out/zaidgpt-lora-{sys.argv[1]}")
     if os.path.exists(out_dir):
         sys.exit(f"{out_dir} already exists; pick another name so nothing is overwritten")
+    # keep base models as plain files in ~/models (files already there are not downloaded again)
+    model_name = snapshot_download(model_name, local_dir=os.path.expanduser(f"~/models/{model_name.split('/')[-1]}"))
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     train_data, val_data = load(train_file, tokenizer), load(val_file, tokenizer)
     print(f"{len(train_data)} train examples, {len(val_data)} validation examples")

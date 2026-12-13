@@ -48,6 +48,8 @@ python3 train.py v4    # v1-v3 use Qwen3; any other name uses Gemma 3 4B
 Gemma is gated: accept the license on the
 [model page](https://huggingface.co/google/gemma-3-4b-it) and run `hf auth login` once.
 
+Base models are downloaded as plain files into `~/models/<name>`.
+
 The adapter is saved to `out/zaidgpt-lora-v4`.
 
 ## Run
@@ -56,15 +58,14 @@ For v4 (Gemma), merge and convert like this (no custom chat template is needed):
 
 ```bash
 python3 - <<'PY'
-import shutil
-from huggingface_hub import hf_hub_download
+import os, shutil
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
-m, out = "google/gemma-3-4b-it", "out/zaidgpt-merged-v4"
+m, out = os.path.expanduser("~/models/gemma-3-4b-it"), "out/zaidgpt-merged-v4"
 base = AutoModelForCausalLM.from_pretrained(m, dtype="bfloat16")
 PeftModel.from_pretrained(base, "out/zaidgpt-lora-v4").merge_and_unload().save_pretrained(out)
 AutoTokenizer.from_pretrained(m).save_pretrained(out)
-shutil.copy(hf_hub_download(m, "tokenizer.model"), out)
+shutil.copy(f"{m}/tokenizer.model", out)
 PY
 python3 ~/llama.cpp/convert_hf_to_gguf.py out/zaidgpt-merged-v4 --outtype q8_0 --outfile out/zaidgpt-v4.gguf
 ```
@@ -78,7 +79,8 @@ Merge the adapter into the base model, then convert it to GGUF with
 python3 - <<'PY'
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
-m = "Qwen/Qwen3-4B"
+import os
+m = os.path.expanduser("~/models/Qwen3-4B")   # hf download Qwen/Qwen3-4B --local-dir ~/models/Qwen3-4B
 base = AutoModelForCausalLM.from_pretrained(m, dtype="float16")
 PeftModel.from_pretrained(base, "out/zaidgpt-lora-v3").merge_and_unload().save_pretrained("out/zaidgpt-merged-v3")
 AutoTokenizer.from_pretrained(m).save_pretrained("out/zaidgpt-merged-v3")
