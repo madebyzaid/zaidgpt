@@ -109,6 +109,10 @@ def main():
         device_map={"": 0},
         attn_implementation="eager" if "gemma" in model_name else "sdpa")
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    if "gemma" in model_name:
+        # the line above makes Gemma's huge word table 32-bit (~2.7 GB): keep it 16-bit so it fits in 6 GB
+        model.get_input_embeddings().to(torch.bfloat16)
+    print(f"GPU memory used by the model: {torch.cuda.memory_allocated() / 1e9:.1f} GB")
     model = get_peft_model(model, LoraConfig(
         r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
         # every layer except Gemma's vision part, which has the same layer names
