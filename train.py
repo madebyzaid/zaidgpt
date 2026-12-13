@@ -1,4 +1,4 @@
-# train.py - ZaidGPT: LoRA fine-tune of Qwen3-4B (v1, v2 used 1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
+# train.py - ZaidGPT: LoRA fine-tune of Gemma 3 4B (v4; v3 Qwen3-4B, v1/v2 Qwen3-1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
 # Only my messages (the assistant turns) are learned; system/user text is context only.
 # Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v3
 # The adapter is saved to ~/zaidgpt/out/zaidgpt-lora-<name>; an existing folder is never overwritten.
@@ -19,8 +19,37 @@ learning_rate = 2e-4
 assistant_start = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 
+# Gemma 3 format. It has no system role, so the system prompt goes into the first user turn.
+def build_gemma_example(messages, tokenizer):
+    ids, labels = [tokenizer.bos_token_id], [-100]
+
+    def add(text, learn):
+        part = tokenizer(text, add_special_tokens=False)["input_ids"]
+        ids.extend(part)
+        labels.extend(part if learn else [-100] * len(part))
+
+    system = ""
+    for m in messages:
+        if m["role"] == "system":
+            system = m["content"]
+        elif m["role"] == "assistant":
+            if system:   # the chat starts with my message: the system prompt gets its own turn
+                add(f"<start_of_turn>user\n{system}<end_of_turn>\n", False)
+                system = ""
+            add("<start_of_turn>model\n", False)
+            add(m["content"] + "<end_of_turn>", True)   # my words + the end token
+            add("\n", False)
+        else:
+            text = f"{system}\n\n{m['content']}" if system else m["content"]
+            system = ""
+            add(f"<start_of_turn>user\n{text}<end_of_turn>\n", False)
+    return {"input_ids": ids[:max_len], "labels": labels[:max_len]}
+
+
 # Turn one example into input_ids and labels (-100 = not learned).
 def build_example(messages, tokenizer):
+    if "gemma" in model_name:
+        return build_gemma_example(messages, tokenizer)
     ids, labels = [], []
 
     def add(text, learn):
@@ -59,7 +88,8 @@ def main():
     global out_dir, model_name
     if len(sys.argv) != 2:
         sys.exit("Give the run a name, e.g.: python3 train.py v3")
-    model_name = "Qwen/Qwen3-1.7B" if sys.argv[1] in ("v1", "v2") else "Qwen/Qwen3-4B"
+    models = {"v1": "Qwen/Qwen3-1.7B", "v2": "Qwen/Qwen3-1.7B", "v3": "Qwen/Qwen3-4B"}
+    model_name = models.get(sys.argv[1], "google/gemma-3-4b-it")   # gated: run `hf auth login` once
     out_dir = os.path.expanduser(f"~/zaidgpt/out/zaidgpt-lora-{sys.argv[1]}")
     if os.path.exists(out_dir):
         sys.exit(f"{out_dir} already exists; pick another name so nothing is overwritten")
@@ -73,11 +103,13 @@ def main():
         quantization_config=BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type="nf4",
             bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True),
-        device_map={"": 0})
+        device_map={"": 0},
+        attn_implementation="eager" if "gemma" in model_name else "sdpa")
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     model = get_peft_model(model, LoraConfig(
         r=16, lora_alpha=32, lora_dropout=0.05, task_type="CAUSAL_LM",
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
+        # every layer except Gemma's vision part, which has the same layer names
+        target_modules=r"(?!.*vision).*\.(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)"))
     model.print_trainable_parameters()
 
     args = TrainingArguments(
