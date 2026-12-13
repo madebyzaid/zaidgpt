@@ -1,9 +1,11 @@
 # ZaidGPT
 
 A language model fine-tuned on my own Instagram and Telegram chats to talk like me.
-It is a LoRA adapter on Gemma 3 (Qwen3 up to v3), trained on a 6 GB laptop GPU (RTX 4050) in WSL.
+Each version is a LoRA adapter (Qwen3 for v1 to v3, Gemma 3 for v4), trained on a 6 GB laptop GPU (RTX 4050) in WSL.
 
 The chats, datasets and model weights are private and not in this repo.
+
+**Status (December 2026):** paused. v3 is the version I use.
 
 ## Pipeline
 
@@ -20,7 +22,10 @@ The chats, datasets and model weights are private and not in this repo.
 | v1 | Qwen3-1.7B | Instagram chats | Repeats itself |
 | v2 | Qwen3-1.7B | Instagram + Telegram | Still repeats itself |
 | v3 | Qwen3-4B | Same as v2 | Longer, more coherent, no repetition |
-| v4 | Gemma 3 4B | Same as v2 | Not trained yet |
+| v4 | Gemma 3 4B | Same as v2 | Hinglish no better than v3, sometimes worse |
+
+I also tried two untuned bases for Hinglish: Gemma 3 4B drifts into English, and
+Nemotron-4-Mini-Hindi 4B stays in Hindi but sounds very formal and makes things up.
 
 ## Setup
 
