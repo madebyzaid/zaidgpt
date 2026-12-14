@@ -1,6 +1,5 @@
-# clean.py - ZaidGPT data cleaning. Reads Instagram and Telegram threads, fixes encoding,
-# drops junk, merges turns, prints stats.
-# Run from ~/zaidgpt:  python3 clean.py
+# Reads Instagram and Telegram threads, fixes encoding,
+# drops junk, merges turns, prints stats, and readable form.
 # Raw data is never modified. Output goes to data/processed/.
 import csv, json, glob, os, re, time
 from collections import Counter
