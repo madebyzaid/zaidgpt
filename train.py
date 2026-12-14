@@ -1,4 +1,4 @@
-# train.py - ZaidGPT: LoRA fine-tune of Gemma 3 4B (v4; v3 Qwen3-4B, v1/v2 Qwen3-1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
+# LoRA fine-tune of Gemma 3 4B (v4; v3 Qwen3-4B, v1/v2 Qwen3-1.7B) on data/processed/train.jsonl (run on ZaidLOQ, in WSL)
 # Only my messages (the assistant turns) are learned; system/user text is context only.
 # Run from ~/zaidgpt with the venv active, giving the run a name:  python3 train.py v3
 # The adapter is saved to ~/zaidgpt/out/zaidgpt-lora-<name>; an existing folder is never overwritten.
