@@ -6,3 +6,11 @@ __pycache__/
 
 # Private settings
 config_local.py
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.csv
+.env
+compare_prompts.txt
