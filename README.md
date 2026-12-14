@@ -39,8 +39,9 @@ Put the exports in `data/raw/`:
 - Instagram (JSON format): one `instagram-<username>-...` folder per account
 - Telegram (JSON format): `ChatExport_*/result.json`
 
-The scripts expect the repo at `~/zaidgpt`. Before using them on your own chats, edit the
-settings at the top of `clean.py` (your Telegram name and the threads to skip).
+The scripts expect the repo at `~/zaidgpt`. Before using them on your own chats, copy
+`config_local.example.py` to `config_local.py` (git-ignored) and set your Telegram name and the
+Instagram threads to skip.
 
 ## Train
 

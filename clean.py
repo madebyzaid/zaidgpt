@@ -8,16 +8,14 @@ from collections import Counter
 # ---------------- SETTINGS ----------------
 raw_dir = os.path.expanduser("~/zaidgpt/data/raw")
 out_dir = os.path.expanduser("~/zaidgpt/data/processed")
-# Alt-to-alt threads (both sides are my accounts) are dropped. Folder names:
-useless_threads = {
-    "redacted_thread", "redacted_thread", "redacted_thread",
-    "redacted_thread", "redacted_thread",
-    "redacted_thread", "redacted_thread",
-    "redacted_thread", "redacted_thread",
-    "redacted_thread", "redacted_thread", "redacted_thread",
-}
-# My name in the Telegram export (the "from" field of my messages).
-telegram_me = "telegram_name"
+# Private settings live in config_local.py (git-ignored, never committed).
+# Copy config_local.example.py to config_local.py and fill in your own values.
+try:
+    from config_local import useless_threads, telegram_me
+except ImportError:
+    print("No config_local.py found; using empty defaults (see config_local.example.py).")
+    useless_threads = set()  # Instagram thread folder names where both sides are my accounts
+    telegram_me = ""         # my name in the Telegram export (the "from" field of my messages)
 # Group chats (more than 2 people) are dropped; their names are collected here.
 skipped_groups = set()
 

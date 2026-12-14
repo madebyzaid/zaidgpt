@@ -3,3 +3,6 @@ data/
 out/
 .venv/
 __pycache__/
+
+# Private settings
+config_local.py
