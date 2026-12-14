@@ -1,8 +1,7 @@
-# make_train.py - ZaidGPT: turns data/processed/turns.jsonl into train.jsonl and val.jsonl
+# Turns data/processed/turns.jsonl into train.jsonl and val.jsonl
 # Whole threads are held out for validation (the model never sees those chats in training).
 # Each line is one training example: {"messages": [system, user/assistant, ...]}
 # "me" turns become role "assistant", everyone else "user".
-# Run from ~/zaidgpt after clean.py:  python3 make_train.py
 import json, os, random
 
 turns_file = os.path.expanduser("~/zaidgpt/data/processed/turns.jsonl")
